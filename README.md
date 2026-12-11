@@ -1,7 +1,7 @@
 # patient-counter
 Hospital Room Temperature+Patient Counter Using Arduino
 
-![Circuit](LCD Temp.png)
+![Circuit](LCD  Temp.png)
 # Hospital Patient Counter + Temperature Monitor
 
 Arduino project to count patients and monitor room temperature.
