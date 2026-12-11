@@ -3,15 +3,13 @@ LiquidCrystal lcd(7, 8, 9, 10, 11, 12);
 
 const int tempPin = A0;
 unsigned long lastTempRead = 0;
-const unsigned long tempInterval = 30000; 
-
+const unsigned long tempInterval = 300000; // 5 min
 
 int segPins[7] = {A1, A2, A3, A4, A5, 2, 3}; 
 int t1pin = 4 ;
 int t2pin = 5 ; 
-int downBtn = 2;
-int upBtn = 3; 
-
+int downBtn = 6;
+int upBtn = 13; 
 
 int digit[10][7] = {
   {1,1,1,1,1,1,0}, // 0
@@ -26,8 +24,9 @@ int digit[10][7] = {
   {1,1,1,1,0,1,1}, // 9
 };
 
-volatile int patientCount = 0;
-volatile unsigned long lastBtnPress = 0;
+int patientCount = 0;
+int lastDisplayedCount = -1;
+unsigned long lastBtnPress = 0;
 const unsigned long debounceDelay = 200; 
 
 void setup()
@@ -42,27 +41,39 @@ void setup()
   }
   pinMode(t1pin, OUTPUT);
   pinMode(t2pin, OUTPUT);
-
   pinMode(downBtn, INPUT_PULLUP);
   pinMode(upBtn, INPUT_PULLUP);
 
-  attachInterrupt(digitalPinToInterrupt(upBtn), incrementISR, FALLING);
-  attachInterrupt(digitalPinToInterrupt(downBtn), decrementISR, FALLING);
-
   digitalWrite(t1pin, LOW);
   digitalWrite(t2pin, LOW);
-
   readAndDisplayTemp();
 }
 
 void loop()
 {
-  
   if (millis() - lastTempRead >= tempInterval) {
     readAndDisplayTemp();
     lastTempRead = millis();
   }
 
+  // Buttons check karanne loop eken - Interrupt one na
+  if (millis() - lastBtnPress > debounceDelay) {
+    if (digitalRead(upBtn) == LOW) {
+      if (patientCount < 99) patientCount++;
+      else patientCount = 0;
+      lastBtnPress = millis();
+    }
+    if (digitalRead(downBtn) == LOW) {
+      if (patientCount > 0) patientCount--;
+      else patientCount = 99;
+      lastBtnPress = millis();
+    }
+  }
+
+  if (patientCount != lastDisplayedCount) {
+    updatePatientLCD();
+    lastDisplayedCount = patientCount;
+  }
 
   int tens = patientCount / 10;
   int units = patientCount % 10;
@@ -70,24 +81,20 @@ void loop()
   showDigit(units, t2pin);
 }
 
-// ========== TEMPERATURE READ FUNCTION ==========
 void readAndDisplayTemp() {
   int sensorValue = analogRead(tempPin);
   float voltage = sensorValue * 5.0 / 1023.0;
   float temperatureC = (voltage-0.5) * 100.0; 
-
   lcd.setCursor(11, 0); 
   lcd.print(temperatureC, 1);
   lcd.print((char)223); 
   lcd.print("C ");
 }
 
-// ========== 7-SEG DISPLAY FUNCTION ==========
 void showDigit(int num, int transistorPin)
 {
   digitalWrite(t1pin, LOW); 
   digitalWrite(t2pin, LOW);
-
   for (int i = 0; i < 7; i++) {
     digitalWrite(segPins[i], digit[num][i]); 
   }
@@ -96,35 +103,6 @@ void showDigit(int num, int transistorPin)
   digitalWrite(transistorPin, LOW); 
 }
 
-// ========== INTERRUPT: COUNT UP ==========
-void incrementISR()
-{
-  if (millis() - lastBtnPress > debounceDelay) {
-    if (patientCount < 99)
-      patientCount++;
-    else
-      patientCount = 0; 
-
-    updatePatientLCD();
-    lastBtnPress = millis();
-  }
-}
-
-// ========== INTERRUPT: COUNT DOWN ==========
-void decrementISR()
-{
-  if (millis() - lastBtnPress > debounceDelay) {
-    if (patientCount > 0)
-      patientCount--;
-    else
-      patientCount = 99; 
-
-    updatePatientLCD();
-    lastBtnPress = millis();
-  }
-}
-
-// ========== LCD PATIENT COUNT UPDATE ==========
 void updatePatientLCD() {
   lcd.setCursor(9, 1); 
   if(patientCount < 10) lcd.print("0"); 
